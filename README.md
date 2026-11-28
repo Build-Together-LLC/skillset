@@ -42,7 +42,7 @@ line is what decides when a skill fires — edit it, not the body, if a skill tr
 | `bench-commands` | Frappe Bench CLI command reference for site management, app management, development, and production operations |
 | `client-scripts` | Frappe client-side JavaScript patterns for form events, field manipulation, dialogs, and UI customization |
 | `cold-emailing` | Signal-based cold outreach: find where a prospect is actively engaging right now (podcasts, LinkedIn posts, communities, events, published... |
-| `demo-doc-builder` | Build a complete, polished step-by-step demo / setup / how-to guide as a .docx from a short brief: real annotated screenshots taken from a... |
+| `demo-doc-builder` | Build a complete, polished step-by-step demo / setup / how-to guide as a .docx from a short brief: real annotated screenshots taken from a... Also builds a test guide and results document from findings and test cases. |
 | `deploy-notes-comparison` | Release tooling for a product deployed from git — most at home on Frappe/ERPNext, but nothing in it is Frappe-specific. It drives a THREE-STAGE... |
 | `design-critique` | Get structured design feedback on usability, hierarchy, and consistency |
 | `design-handoff` | Generate developer handoff specs from a design |

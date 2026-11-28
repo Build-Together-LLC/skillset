@@ -38,6 +38,9 @@ Read `README.md` for the folder layout and a first run. This file is the working
 
 ## Procedure
 
+Once `flow.json` exists, one command runs steps 5 to 8 and stops at the first failure:
+`$FLOWVIDEO_HOME/venv/bin/python scripts/make.py --project DIR [--jobs 3]`. The steps below say what each part does and what to look at.
+
 1. **Set up once:** `bash scripts/setup.sh` (voice, ffmpeg, browser driver). Check with
    `bash examples/run-example.sh`; it builds a 20 second sample and runs the privacy scan.
 2. **Agree the flow.** Ask for (or read) the reference: a guide, a PRD, an earlier video. Write the
@@ -48,14 +51,16 @@ Read `README.md` for the folder layout and a first run. This file is the working
 4. **Write `flow.json`** (`references/storyboard.md` has the schema and every step type). Narration is a
    list of sentences; a step says which sentence it belongs to with `"s": index`.
 5. **Voice:** `python scripts/tts.py --project DIR`. Unchanged scenes keep their audio.
-6. **Record:** `node scripts/record.js --project DIR [sceneId ...]`. Read every `step failed` line.
-   Open `rec/<scene>/last.png` to see where a scene ended, and cut frames at the sentence start times to check the timing. Fix selectors, record only that scene again.
-   For flows that change data, script the run (`references/recording-notes.md`, "Flows that change data").
-7. **Assemble:** `python scripts/assemble.py --project DIR` gives `out/video.mp4`, `video.srt`, `transcript.md`.
+6. **Record:** `node scripts/record.js --project DIR [sceneId ...] [--jobs N] [--strict]`. Read every `step failed` line, then run
+   `python scripts/check_frames.py --project DIR` and look at the sheets in `out/check/` (one frame at the end of every sentence).
+   Fix selectors and record only that scene again. For flows that change data, script the run (`references/recording-notes.md`,
+   "Flows that change data"). Recording takes as long as the narration: give scenes that depend on nothing `"parallel": true`, or put
+   each ordered group in its own `"lane"`, and use `--jobs 3`. Several users: `config.logins` and `"as"` on the scene.
+7. **Assemble:** `python scripts/assemble.py --project DIR` gives `out/video.mp4`, `video.srt`, `transcript.md`. Unchanged scenes are not encoded again.
 8. **Check:** play frames from each scene (extract with ffmpeg), then
    `python scripts/ocr_scan.py --video out/video.mp4 --terms terms.txt`. Build `terms.txt` from the real
    names that exist in the data (see `references/privacy.md`).
-9. **Clean up** the demo data and stop the servers and workers you started. Tell the user where the
+9. **Clean up** the demo data and stop the servers and workers you started (only those: look at the port before starting, note the pid, stop that pid). Tell the user where the
    files are, the length, which voice was used, and anything not verified (for example: not listened to).
 
 ## When the narration changes
@@ -76,7 +81,7 @@ with a Monitor `until` loop that also stops when the process exits. Do not poll 
 
 ## Files
 
-- `scripts/setup.sh`, `tts.py`, `record.js`, `assemble.py`, `ocr_scan.py`, `maya1_tts.py`
+- `scripts/setup.sh`, `make.py`, `tts.py`, `record.js`, `check_frames.py`, `assemble.py`, `ocr_scan.py`, `maya1_tts.py`
 - `templates/chat.html`: WhatsApp-style chat replay page for messaging scenes
 - `examples/`: sample page, sample `flow.json`, `run-example.sh`
 - `references/`: storyboard schema, recording notes, privacy, voices

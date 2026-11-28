@@ -28,7 +28,8 @@ if [ ! -f "voices/$VOICE.onnx" ]; then
   venv/bin/python -m piper.download_voices "$VOICE" --data-dir voices
 fi
 
-for c in "${CHROME_PATH:-}" /usr/bin/google-chrome /usr/bin/google-chrome-stable /usr/bin/chromium /usr/bin/chromium-browser; do
+for c in "${CHROME_PATH:-}" /usr/bin/google-chrome /usr/bin/google-chrome-stable /usr/bin/chromium /usr/bin/chromium-browser \
+  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" /Applications/Chromium.app/Contents/MacOS/Chromium; do
   [ -n "$c" ] && [ -x "$c" ] && { echo "browser: $c"; break; }
 done || true
 echo "ready: $HOME_DIR (voice $VOICE)"

@@ -1,0 +1,31 @@
+{
+ "title": "DEMO-12 Settings page",
+ "subtitle": "Test guide and results",
+ "meta": [["Ticket", "DEMO-12: save the connection settings"], ["Build tested", "Local copy, example data only"], ["Data", "Made-up values only"]],
+ "summary": "The settings page opens and saves. One check fails: an empty host is accepted. This is an example report.",
+ "requirements": [
+  {"need": "Save the host and key", "observed": "Saved with a confirmation", "result": "Met"},
+  {"need": "Refuse an empty host", "observed": "Accepted", "result": "Not met"}
+ ],
+ "setup": {
+  "how": ["Open the settings page, fill the two fields and click **Save**."],
+  "users": [["Admin tester", "Administrator", "TC-01 to TC-03"]],
+  "notes": ["Use example values only."]
+ },
+ "findings": [
+  {"id": "D1", "title": "An empty host is accepted", "severity": "Medium", "origin": "This change",
+   "cause": ["The page saves without checking the host field."], "fix": "Refuse an empty host before saving."}
+ ],
+ "cases": [
+  {"id": "TC-01", "title": "The page opens", "result": "PASS", "user": "Admin tester", "steps": "Open the settings page.",
+   "expected": "The two fields and the Save button are shown.", "observed": "As expected.",
+   "figures": [{"file": "work/shots/01_settings.png", "caption": "The settings page"}]},
+  {"id": "TC-02", "title": "Save the settings", "result": "PASS", "user": "Admin tester", "steps": "Click **Save**.",
+   "expected": "A confirmation is shown.", "observed": "As expected.",
+   "figures": [{"file": "work/shots/02_saved.png", "caption": "After saving"}]},
+  {"id": "TC-03", "title": "Empty host", "result": "FAIL", "finding": "D1", "user": "Admin tester", "steps": "Clear the host and click **Save**.",
+   "expected": "Refused with a message.", "observed": "Saved without a message (example result)."}
+ ],
+ "checked": ["All cases were written for this example and were not run against a product."],
+ "not_checked": ["roles other than Administrator"]
+}

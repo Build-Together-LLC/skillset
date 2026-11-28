@@ -133,3 +133,23 @@ A monitor that only waits for a final line hangs for its whole timeout if the re
   Link-field options are `ul[role=listbox]:visible div[role=option]`.
 - **A list view remembers its last filter** per user. Give the url an explicit filter before you shoot it.
 - **Accept the "unsaved changes" prompt** when you leave a new form (`page.on('dialog', d => d.accept())`). Dismissing it cancels the navigation.
+
+## Recording faster
+
+- `record.js --jobs 3` records up to three lanes at once. Only scenes that set `parallel` or a `lane` of their own gain anything; without
+  them the run is one after another, as before. Everything that touches the same record goes in one lane, in order.
+- A scene that changes a shared setting (switching a feature off, then showing the effect) must not run beside others. Record it in a
+  separate run.
+- Look at the frame sheets after a parallel run. If steps arrive late, lower `--jobs`; a slow development server is the usual limit.
+- If a scene cannot open or its `pre` step throws, the rest of its lane is skipped, other lanes carry on and the exit code is 1.
+  `--strict` also exits 2 when a step failed.
+
+## Several users
+
+Declare them in `config.logins` and set `"as"` on the scene. Each user signs in once per run. Passwords come from the environment
+(`"${AGENT_PASSWORD}"`). To show that a role is refused, record that role's own screen instead of describing it.
+
+## Frame sheets
+
+`check_frames.py --project DIR s04 s05` cuts one frame at the end of each sentence from the raw recording. Look for the highlight on the
+thing the sentence names, the result visible by the end of the sentence, and popups left from an earlier step.

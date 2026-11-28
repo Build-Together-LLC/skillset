@@ -30,7 +30,7 @@ they usually mean a real recording.
 
 ## Requirements
 
-- Python 3.10+ with `venv`, Node 18+ with `npm`, and Chrome or Chromium. Tested on Linux (Ubuntu); the macOS browser and font paths are included but not tested.
+- Python 3.10+ with `venv`, Node 18+ with `npm`, and Chrome or Chromium. Built on Linux (Ubuntu); also run on macOS.
 - About 600 MB of disk for the tools and one voice. No GPU and no account.
 - The app you will record, running on a copy with demo data.
 
@@ -47,6 +47,9 @@ To make Claude Code find the skill everywhere: `ln -s <repo>/skills/flow-video-b
 
 ## Make a video
 
+After writing `flow.json`, `$T/venv/bin/python $S/make.py --project my-video --jobs 3` does voice, recording, frame sheets, video and
+scan in one go. Step by step:
+
 ```bash
 S=skills/flow-video-builder/scripts
 T=${FLOWVIDEO_HOME:-$HOME/.cache/flow-video-builder}
@@ -61,8 +64,17 @@ $T/venv/bin/python $S/assemble.py  --project my-video                    # video
 $T/venv/bin/python $S/ocr_scan.py  --video my-video/out/video.mp4 --terms my-video/terms.txt   # privacy scan
 ```
 
-Record one scene again with `node record.js --project my-video s05`. Fix `step failed` lines first; open
-`rec/s05/last.png` to see where the scene ended.
+Record one scene again with `node record.js --project my-video s05`. Fix `step failed` lines first, then
+`check_frames.py --project my-video s05` shows one frame per sentence.
+
+## Speed
+
+| Part | What makes it fast |
+|---|---|
+| Voice | Scenes whose narration did not change are reused |
+| Recording | Real time per scene. `--jobs N` records independent scenes (`"parallel": true` or separate `"lane"` names) side by side |
+| Assembly | Segments are encoded in parallel, and again only when their inputs change |
+| Privacy scan | A frame that has not changed is not read again (`--all-frames` reads every one) |
 
 ## The project folder
 
@@ -103,7 +115,9 @@ timing model. Every setting, step type and chat step is in [references/storyboar
 | `scripts/setup.sh` | Makes the tools folder: Piper voice, ffmpeg, browser driver, text recognition |
 | `scripts/new_project.py` | Starter project |
 | `scripts/tts.py` | Voice for each scene, with sentence start times. Keeps audio of scenes whose text did not change |
-| `scripts/record.js` | Records each scene in a real browser, running each step at its sentence |
+| `scripts/record.js` | Records each scene in a real browser, running each step at its sentence; parallel lanes and several logins |
+| `scripts/check_frames.py` | One sheet per scene with a frame at the end of every sentence |
+| `scripts/make.py` | The whole build in one command |
 | `scripts/assemble.py` | Title cards, recordings, voice, subtitles, loudness |
 | `scripts/ocr_scan.py` | Reads the finished video and fails if a forbidden word is on screen |
 | `scripts/maya1_tts.py` | Same job as `tts.py` with the Maya1 model on a GPU (not run yet) |
