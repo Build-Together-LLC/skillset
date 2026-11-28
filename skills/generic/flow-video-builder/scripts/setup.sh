@@ -10,8 +10,9 @@ VOICE="${1:-en_US-amy-medium}"
 mkdir -p "$HOME_DIR/voices"
 cd "$HOME_DIR"
 
-if [ ! -x venv/bin/python ]; then
-  python3 -m venv venv
+# Rebuild the venv when its python no longer runs (it pointed at an interpreter that was removed or upgraded).
+if ! venv/bin/python -c '' 2>/dev/null; then
+  python3 -m venv --clear venv
 fi
 # piper-tts: offline neural voice (CPU). imageio-ffmpeg: bundled ffmpeg. pillow: title cards. rapidocr: privacy scan of the finished video.
 venv/bin/python -m pip install -q --upgrade pip

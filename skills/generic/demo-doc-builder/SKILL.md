@@ -95,6 +95,10 @@ It prints the python, playwright, browser and LibreOffice paths. Use that venv's
   recommended settings. Note the version you tested.
 - Read the repo/branch the guide documents (settings fields, endpoints, roles) so field names and
   behaviour in the guide are exact.
+- **A feature guide covers the whole feature, not the last change.** When the request names a ticket or pull request,
+  list every pull request that touched the feature (any author, original build, fixes, release merges to test and
+  production) in merge order, and read the current code. Show the flow as it works today and put the history in a
+  change table with one link per pull request. Direct commits without a pull request get their own rows.
 - Verify **every URL you will use**: `curl -s -o /dev/null -L -w '%{http_code} %{url_effective}\n' <url>`.
   Fix or drop anything that is not 200. Sites that block curl (403) may be listed, say "not machine-verified".
 - Run the real commands you will document (or their safe equivalents) and keep the real outputs for the

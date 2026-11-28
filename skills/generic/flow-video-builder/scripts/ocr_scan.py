@@ -43,7 +43,8 @@ parts = []
 for line in open(args.terms):
     line = line.strip()
     if line and not line.startswith("#"):
-        parts.append(line[3:] if line.startswith("re:") else re.escape(line.lower()))
+        # text recognition often drops the space between words ("JANEDOE"), so a plain term matches with or without it
+        parts.append(line[3:] if line.startswith("re:") else r"\s*".join(map(re.escape, line.lower().split())))
 rx = re.compile("|".join(parts), re.I)
 
 tmp = tempfile.mkdtemp(prefix="ocrscan_")

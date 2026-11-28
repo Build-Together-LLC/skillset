@@ -5,8 +5,9 @@ set -euo pipefail
 HOME_DIR="${DEMO_DOC_HOME:-$HOME/.cache/demo-doc-builder}"
 mkdir -p "$HOME_DIR"
 
-if [ ! -x "$HOME_DIR/venv/bin/python" ]; then
-  python3 -m venv "$HOME_DIR/venv"
+# Rebuild the venv when its python no longer runs (it pointed at an interpreter that was removed or upgraded).
+if ! "$HOME_DIR/venv/bin/python" -c '' 2>/dev/null; then
+  python3 -m venv --clear "$HOME_DIR/venv"
 fi
 "$HOME_DIR/venv/bin/pip" install -q --upgrade python-docx pillow pymupdf
 

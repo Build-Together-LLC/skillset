@@ -76,6 +76,11 @@ assemble, and scan again. Scan only the part you changed with `--from 215 --to 3
 
 - Query the real names from the app's database (the people who can appear in the lists), then add each
   surname and distinctive first name of six letters or more. Short common words cause false hits.
+- In an ERP, include customer, supplier **and contact** names, and the contact's phone and email. Copying a
+  real document to make a demo one carries its contact person, address and bank account along; clear those
+  fields or point them at demo records before recording.
+- Text recognition often joins words ("JANEDOE"). The scan matches a multi-word term with or without the
+  space, so list full names as they are written.
 - Add your email domain and a regular expression for any address that is not on the allowed example domain:
   `re:[a-z0-9._-]+@(?!example\.com)[a-z0-9.-]+`
 - Keep `terms.txt` out of the repository: it is a list of real people. `examples/terms.example.txt`

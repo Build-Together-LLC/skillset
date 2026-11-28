@@ -97,3 +97,8 @@ Lessons from real runs. Follow them every time.
 38. **Naming counters stay advanced after you delete demo records** when the site uses Document Naming Rules or a shared series. Note the counters
     before seeding and set back only a counter that still equals the last number you created.
 39. **Date fields in desk dialogs**: `cur_dialog.set_value('<field>', 'yyyy-mm-dd')`, then blur the input to close the date picker.
+40. **A copied document keeps real links.** `frappe.copy_doc` of a real invoice or payment keeps its contact person, contact display,
+    phone, email, address and bank account. Clear them or set demo records, then check the form and its print view before shooting.
+41. **Deleting demo records may need Redis.** `frappe.delete_doc` of some ERPNext records (reconciliation runs, submitted documents) queues
+    jobs and fails with "Redis Queue ... connection refused" after the stack is stopped. Start the two Redis servers (item 16), delete, stop them.
+    Delete child logs before their parent run.
