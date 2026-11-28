@@ -43,7 +43,11 @@ gh pr view <n> --repo <owner>/<repo> --json number,title,url,mergedAt,state,body
 4. One **`h1` per changed repo/app** (page_break=False): a url/range line, then the change table
    `Ref | Type | Change | Summary | Jira | QA / Tested`. Ref hyperlinks to the PR/commit; **Jira is its
    own column**, hyperlinked via `jira_url(key)` (a row may map to one ticket, several, or none).
-5. **Newly installed** (if any) + **Unchanged & sign-off** (SHAs) + a one-line **Legend**.
+5. **Ticket status (from Jira)** — a reference table `Ticket | Summary | Status | Assignee | Parent`
+   for every mapped ticket, enriched live via `get_issue(key)` (status = workflow state, assignee =
+   display name, parent = key + summary when the ticket has one). Needs `JIRA_EMAIL` +
+   `JIRA_API_TOKEN`; omit the table when they are not set — linking still works without them.
+6. **Newly installed** (if any) + **Unchanged & sign-off** (SHAs) + a one-line **Legend**.
 
 Classify each change: **Feature / Bug Fix / Improvement-Other**. Terse Change label + short Summary
 from the PR title/body. `QA / Tested` starts as an empty checkbox `☐` — the tester ticks it **and uses
@@ -59,7 +63,7 @@ SKILL_DIR = pathlib.Path("~/.claude/skills/deploy-notes-comparison").expanduser(
 sys.path.insert(0, str(SKILL_DIR.parent / "document-builder" / "scripts"))
 sys.path.insert(0, str(SKILL_DIR / "scripts"))
 from docbuilder import DocBuilder, Link, pr_url, commit_url, issue_url
-from jira import jira_url, find_keys
+from jira import jira_url, find_keys, get_issue
 
 REPO = "<owner>/<repo>"                             # from the product config
 
@@ -100,6 +104,22 @@ d.table(["Ref", "Type", "Change", "Summary", "Jira", "QA / Tested"],
         ],
         caption="<app> — develop → <live branch>.  Ref = PR/commit; tick QA / mark MOVE-HOLD.")
 
+# Ticket status — live workflow status / assignee / parent for each mapped ticket.
+# Needs JIRA_EMAIL + JIRA_API_TOKEN; skip the whole block when they are not set.
+rows = []
+for key in ["PROJ-346", "PROJ-272"]:                   # the tickets mapped in the change tables
+    i = get_issue(key)
+    if not i:
+        continue
+    par = i["parent"]
+    parent = [Link(par["key"], par["url"]), " — ", par["summary"] or ""] if par else "—"
+    rows.append([Link(key, jira_url(key)), i["summary"], i["status"],
+                 i["assignee"] or "Unassigned", parent])
+if rows:
+    d.h1("Ticket status (from Jira)", page_break=False)
+    d.table(["Ticket", "Summary", "Status", "Assignee", "Parent"], rows,
+            caption="Workflow status / assignee / parent pulled live from Jira.")
+
 d.h1("Sign-off", page_break=False)
 d.bullet("Unchanged apps: <list with SHAs>.")
 d.bullet("Legend — Feature: new capability · Bug Fix: corrects behaviour · Other: refactor / perf / revert.")
@@ -112,6 +132,11 @@ Notes:
 - **Jira column:** `Link(key, jira_url(key))` — `jira_url` needs no credentials and works for any
   project key. A row with no ticket → `"—"`. Several tickets → a list of `Link`s joined by `", "`.
   Detect keys from the branch name / PR title+body / commit message with `find_keys(text)`.
+- **Ticket status table:** `get_issue(key)` returns `status` (workflow state), `assignee` (display
+  name or `None`) and `parent` (`{key, summary, url}` or `None`) alongside `summary`/`type`. Build the
+  `Ticket | Summary | Status | Assignee | Parent` table from it, hyperlinking the ticket and its
+  parent. It needs `JIRA_EMAIL` + `JIRA_API_TOKEN` (see `scripts/jira.env.example`); when they are
+  absent, omit the table rather than fail — hyperlinking never needs credentials.
 - docbuilder tables use the house header band + alternating rows; per-type row colour-coding is not
   applied by default. If the user wants Feature/Bug/Other colour bands, post-process the returned
   table object (`t = d.table(...)`) and shade the Type cell per row — otherwise leave it plain to
