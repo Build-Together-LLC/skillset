@@ -54,9 +54,12 @@ def _auth():
     return (email, token)
 
 
-def get_issue(key, fields="summary,status,issuetype,project,labels,parent"):
-    # Return {key, summary, status, type, project, labels, url} or None (404/no such key).
-    # Requires JIRA_EMAIL + JIRA_API_TOKEN. Import requests lazily so linking never needs it.
+def get_issue(key, fields="summary,status,issuetype,project,labels,parent,assignee"):
+    # Return {key, summary, status, type, project, labels, assignee, parent, url} or None
+    # (404/no such key). `status` is the ticket's workflow state, `assignee` the display name
+    # (None if unassigned), `parent` {key, summary, url} when the ticket is a sub-task / has an
+    # epic parent else None. Requires JIRA_EMAIL + JIRA_API_TOKEN. Import requests lazily so
+    # linking never needs it.
     import requests
 
     r = requests.get(f"{BASE}/rest/api/3/issue/{key}", params={"fields": fields}, auth=_auth(), timeout=20)
@@ -64,6 +67,8 @@ def get_issue(key, fields="summary,status,issuetype,project,labels,parent"):
         return None
     r.raise_for_status()
     f = r.json().get("fields", {})
+    parent = f.get("parent") or None
+    assignee = f.get("assignee") or None
     return {
         "key": key,
         "summary": f.get("summary"),
@@ -71,6 +76,12 @@ def get_issue(key, fields="summary,status,issuetype,project,labels,parent"):
         "type": (f.get("issuetype") or {}).get("name"),
         "project": (f.get("project") or {}).get("key"),
         "labels": f.get("labels") or [],
+        "assignee": (assignee or {}).get("displayName"),
+        "parent": {
+            "key": parent["key"],
+            "summary": (parent.get("fields") or {}).get("summary"),
+            "url": jira_url(parent["key"]),
+        } if parent else None,
         "url": jira_url(key),
     }
 

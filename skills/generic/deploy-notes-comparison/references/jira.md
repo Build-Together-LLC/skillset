@@ -41,11 +41,13 @@ export JIRA_API_TOKEN="<token>"                    # rotate if it ever leaks int
 ```
 ```python
 from jira import get_issue, list_projects
-get_issue("PROJ-271")     # {key, summary, status, type, project, labels, url} or None if the key is bogus
+get_issue("PROJ-271")     # {key, summary, status, type, project, labels, assignee, parent, url} or None
 list_projects()         # [{key, name}, ...] -> confirm which project a key belongs to
 ```
-Use `get_issue` to (a) catch a mistyped key before it becomes a dead link, and (b) optionally enrich
-a row (e.g. show the ticket's status/summary). Use `list_projects` once to record the project
+`get_issue` returns `status` (workflow state), `assignee` (display name or `None`) and `parent`
+(`{key, summary, url}` or `None`) alongside `summary`/`type`. Use it to (a) catch a mistyped key
+before it becomes a dead link, and (b) enrich the comparison doc — e.g. the **Ticket status** table
+(`Ticket | Summary | Status | Assignee | Parent`) in `references/comparison-format.md`. Use `list_projects` once to record the project
 key here. `scripts/jira.env.example` is a fill-in template; copy it to a **git-ignored** location and
 `source` it (or export the three vars in your shell) — do not commit the filled version.
 
