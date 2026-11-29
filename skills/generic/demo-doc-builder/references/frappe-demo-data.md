@@ -36,8 +36,9 @@ Lessons from real runs. Follow them every time.
     a multi-line function, a variable set on the first line (`STEPS`) or `exec(..., globals())` can fail with `NameError`, and the first line can be lost.
     The runner does `frappe.init`, `frappe.connect` and `exec` with an explicit namespace: `python frappe_run.py <site> seed.py users,core,slots`
     from the `sites` folder with the bench's Python. Print lines that start with `RES` and grep for them: the output also holds warnings.
-15. **Starting and stopping the dev server**: `bench --site <site> serve --port 8000` in the background, wait for `/api/method/ping`, stop it with the pid
-    from `lsof -ti :8000`. Never use `pkill -f <pattern>` or `pgrep -f <pattern> | xargs kill`: the pattern also matches your own shell command and kills it (exit code 144).
+15. **Starting and stopping the dev server**: first check that nothing listens on the port (`lsof -nP -iTCP:8000 -sTCP:LISTEN`). If something does, it is
+    someone else's server: use another port or ask. Otherwise run `bench --site <site> serve --port 8000` in the background, note its pid, wait for
+    `/api/method/ping`, and stop that pid only. The same goes for Redis: never `redis-cli shutdown` a server you did not start. Never use `pkill -f <pattern>` or `pgrep -f <pattern> | xargs kill`: the pattern also matches your own shell command and kills it (exit code 144).
 16. **If bench prints "Redis Queue ... connection refused"**, start the redis servers the bench is configured for
     (`redis-server config/redis_cache.conf --daemonize yes`, same for `redis_queue.conf`) and try again.
 17. **Selectors**: a form field is `[data-fieldname=<fieldname>]`; use that in `targets` so annotation boxes land on the right field. A Select field is set with the
@@ -77,3 +78,27 @@ Lessons from real runs. Follow them every time.
 31. **Give the demo login the roles the screens check**, and ask whether a missing button is missing for the demo user or for everyone. In one app it was missing for
     everyone, because a custom page's template passed a `user` key that Frappe's website context overwrites with the username string, so the browser saw no roles.
     That is a product bug to report, not a screenshot to fake.
+32. **Run `templates/frappe_preflight.py` before creating or submitting anything.** It lists what could send a real e-mail, WhatsApp or SMS, which
+    credentials are still stored, the server scripts and custom permissions on the DocTypes you touch, naming counters and waiting jobs.
+    A local copy of a live site can still hold working integration credentials after a data-scrubbing hook. Switch outgoing channels off for
+    the test, remember the old values, and restore them.
+33. **The target site may not behave like your copy.** Server scripts live in the database and run only where `server_script_enabled` is set. With it
+    off, an enabled DocType Event script makes the event fail ("Server Scripts are disabled") rather than being skipped. Compare the scripts on the
+    target (read only), set the flag locally when the target runs them, and put the flag back afterwards. A web server reads the flag when it
+    starts: restart your own server after changing it.
+34. **Inside server scripts some Python is blocked** (for example `str.format`). A branch of an old script can therefore end in a code error only when
+    it is reached. Test each refusal, not just the success.
+35. **Custom DocPerm replaces the DocType's own permissions.** A role added in a DocType JSON has no effect on a site that has custom permissions for
+    that DocType. A row at permission level 1 or higher grants no access to the document. Check with `frappe.has_permission(doctype, "write", user=...)`
+    and by signing in as that role.
+36. **A hidden button is not a server check.** Call the whitelisted method as a developer could, with the wrong document type or state.
+37. **Submitting documents queues jobs.** Note whether the queue was empty before the test. If only your jobs are there afterwards, purge them
+    (`bench --site <site> purge-jobs`) before any worker can send them. A worker that is already running takes them at once, so switch channels off first.
+38. **Naming counters stay advanced after you delete demo records** when the site uses Document Naming Rules or a shared series. Note the counters
+    before seeding and set back only a counter that still equals the last number you created.
+39. **Date fields in desk dialogs**: `cur_dialog.set_value('<field>', 'yyyy-mm-dd')`, then blur the input to close the date picker.
+40. **A copied document keeps real links.** `frappe.copy_doc` of a real invoice or payment keeps its contact person, contact display,
+    phone, email, address and bank account. Clear them or set demo records, then check the form and its print view before shooting.
+41. **Deleting demo records may need Redis.** `frappe.delete_doc` of some ERPNext records (reconciliation runs, submitted documents) queues
+    jobs and fails with "Redis Queue ... connection refused" after the stack is stopped. Start the two Redis servers (item 16), delete, stop them.
+    Delete child logs before their parent run.

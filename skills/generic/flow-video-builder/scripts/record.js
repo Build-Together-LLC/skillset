@@ -1,5 +1,7 @@
 // Records every scene of flow.json as a real browser screen recording, timed to the narration.
-//   node record.js --project DIR [sceneId ...]
+//   node record.js --project DIR [sceneId ...] [--jobs N] [--strict]
+// --jobs N records up to N lanes at the same time. Scenes in one lane run in flow.json order. A scene is in lane "main"
+// unless it sets "lane": "name" (its own ordered group) or "parallel": true (depends on nothing). --strict exits 2 if any step failed.
 // Each step runs when its sentence starts ("s": sentence index, "d": extra delay in seconds), so picture and voice stay together.
 const fs = require('fs');
 const path = require('path');
@@ -7,9 +9,18 @@ const HOME = process.env.FLOWVIDEO_HOME || path.join(process.env.HOME, '.cache',
 const { chromium } = require(path.join(HOME, 'node_modules', 'playwright-core'));
 
 const argv = process.argv.slice(2);
-const pi = argv.indexOf('--project');
-const PROJ = path.resolve(pi >= 0 ? argv[pi + 1] : '.');
-const only = argv.filter((a, i) => a !== '--project' && !(pi >= 0 && i === pi + 1));
+const only = [];
+let projectArg = '.', JOBS = 1, STRICT = false;
+for (let i = 0; i < argv.length; i++) {
+  if (argv[i] === '--project') projectArg = argv[++i];
+  else if (argv[i] === '--jobs') JOBS = Number(argv[++i]);
+  else if (argv[i] === '--strict') STRICT = true;
+  else if (argv[i].startsWith('--')) throw new Error('unknown option ' + argv[i]);
+  else only.push(argv[i]);
+}
+if (!Number.isInteger(JOBS) || JOBS < 1) throw new Error('--jobs needs a whole number, 1 or more');
+const PROJ = path.resolve(projectArg);
+const failures = [];
 const flow = JSON.parse(fs.readFileSync(path.join(PROJ, 'flow.json'), 'utf8'));
 const cfg = flow.config || {};
 const timing = JSON.parse(fs.readFileSync(path.join(PROJ, 'audio', 'timing.json'), 'utf8'));
@@ -20,7 +31,7 @@ const abs = (u) => (/^(https?|file):/.test(u) ? u : BASE + u);
 
 function chromePath() {
   for (const c of [process.env.CHROME_PATH, '/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser',
-    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome']) if (c && fs.existsSync(c)) return c;
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/Applications/Chromium.app/Contents/MacOS/Chromium']) if (c && fs.existsSync(c)) return c;
   throw new Error('No Chrome or Chromium found. Install one or set CHROME_PATH.');
 }
 
@@ -41,18 +52,27 @@ const INIT = `
 
 const envFill = (v) => String(v).replace(/\$\{(\w+)\}/g, (_, n) => process.env[n] || '');
 
-async function login(browser) {
-  if (!cfg.login) return undefined;
+async function login(browser, spec) {
+  if (!spec) return undefined;
   const ctx = await browser.newContext({ viewport: VIEW });
   const p = await ctx.newPage();
-  await p.goto(abs(cfg.login.url || '/login'));
-  for (const [sel, val] of Object.entries(cfg.login.fill || {})) await p.fill(sel, envFill(val));
-  await p.press(cfg.login.submit, 'Enter');
-  await p.waitForTimeout(cfg.login.wait || 7000);
+  p.setDefaultNavigationTimeout(cfg.nav_timeout || 45000);
+  await p.goto(abs(spec.url || '/login'));
+  for (const [sel, val] of Object.entries(spec.fill || {})) await p.fill(sel, envFill(val));
+  await p.press(spec.submit, 'Enter');
+  await p.waitForTimeout(spec.wait || 7000);
   const state = await ctx.storageState();
   await ctx.close();
   return state;
 }
+
+// The login a scene records with: config.logins[scene.as], else config.login. Guests have none.
+function loginName(sc) {
+  if (sc.guest) return null;
+  if (sc.as && !(cfg.logins || {})[sc.as]) throw new Error(`Scene ${sc.id} uses "as": "${sc.as}" but config.logins has no such entry.`);
+  return sc.as || '';
+}
+const laneOf = (sc) => (sc.parallel ? `solo:${sc.id}` : sc.lane || 'main');
 
 async function hl(page, sel, opts = {}) {
   const loc = page.locator(sel).first();
@@ -114,39 +134,72 @@ async function runScene(browser, state, sc) {
   const dir = path.join(PROJ, 'rec', sc.id) + '/';
   fs.rmSync(dir, { recursive: true, force: true });
   fs.mkdirSync(dir, { recursive: true });
-  const ctx = await browser.newContext({ viewport: VIEW, storageState: sc.guest ? undefined : state, recordVideo: { dir, size: VIEW } });
-  await ctx.addInitScript(INIT);
-  const page = await ctx.newPage();
-  const tPage = Date.now();
-  page.setDefaultTimeout(cfg.timeout || 9000);
-  page.setDefaultNavigationTimeout(cfg.nav_timeout || 45000);
-  page.on('dialog', (d) => d.dismiss().catch(() => {}));
-  await page.goto(abs(sc.url), { waitUntil: 'domcontentloaded' });
-  await page.waitForTimeout(sc.ready ?? 3500);
-  await page.mouse.move(VIEW.width / 2, VIEW.height / 2);
-  for (const st of sc.pre || []) await act(page, st);
-  const T0 = Date.now();
-  const lead = 400;
-  for (const st of sc.steps || []) {
-    const wait = T0 + lead + (tm.starts[st.s ?? 0] || 0) * 1000 + (st.d || 0) * 1000 - Date.now();
-    if (wait > 0) await sleep(wait);
-    try { await act(page, st); } catch (e) { console.log('  step failed', sc.id, st.do, st.sel || '', String(e.message).split('\n')[0]); }
+  const ctx = await browser.newContext({ viewport: VIEW, storageState: state, recordVideo: { dir, size: VIEW } });
+  try {
+    await ctx.addInitScript(INIT);
+    const page = await ctx.newPage();
+    const tPage = Date.now();
+    page.setDefaultTimeout(cfg.timeout || 9000);
+    page.setDefaultNavigationTimeout(cfg.nav_timeout || 45000);
+    page.on('dialog', (d) => d.dismiss().catch(() => {}));
+    await page.goto(abs(sc.url), { waitUntil: 'domcontentloaded' });
+    await page.waitForTimeout(sc.ready ?? 3500);
+    await page.mouse.move(VIEW.width / 2, VIEW.height / 2);
+    for (const st of sc.pre || []) await act(page, st);
+    const T0 = Date.now();
+    const lead = 400;
+    for (const st of sc.steps || []) {
+      const wait = T0 + lead + (tm.starts[st.s ?? 0] || 0) * 1000 + (st.d || 0) * 1000 - Date.now();
+      if (wait > 0) await sleep(wait);
+      try { await act(page, st); } catch (e) {
+        const line = [sc.id, st.do, st.sel || '', String(e.message).split('\n')[0]].join(' ');
+        failures.push(line);
+        console.log('  step failed', line);
+      }
+    }
+    const rest = T0 + lead + tm.total * 1000 + 1200 - Date.now();
+    if (rest > 0) await sleep(rest);
+    await page.screenshot({ path: dir + 'last.png' });
+    const vid = page.video();
+    await ctx.close();
+    fs.writeFileSync(dir + 'meta.json', JSON.stringify({ file: await vid.path(), offset: (T0 - tPage) / 1000, lead: lead / 1000, total: tm.total + 1.2 }));
+    console.log('recorded', sc.id, 'offset', ((T0 - tPage) / 1000).toFixed(1));
+  } finally {
+    await ctx.close().catch(() => {});
   }
-  const rest = T0 + lead + tm.total * 1000 + 1200 - Date.now();
-  if (rest > 0) await sleep(rest);
-  await page.screenshot({ path: dir + 'last.png' });
-  const vid = page.video();
-  await ctx.close();
-  fs.writeFileSync(dir + 'meta.json', JSON.stringify({ file: await vid.path(), offset: (T0 - tPage) / 1000, lead: lead / 1000, total: tm.total + 1.2 }));
-  console.log('recorded', sc.id, 'offset', ((T0 - tPage) / 1000).toFixed(1));
 }
 
 (async () => {
+  const wanted = flow.scenes.filter((sc) => !only.length || only.includes(sc.id));
+  const unknown = only.filter((id) => !flow.scenes.some((sc) => sc.id === id));
+  if (unknown.length) throw new Error('No such scene: ' + unknown.join(', '));
+  const names = [...new Set(wanted.map(loginName).filter((n) => n !== null))];
+  const started = Date.now();
   const browser = await chromium.launch({ executablePath: chromePath(), args: ['--no-sandbox'] });
-  const state = await login(browser);
-  for (const sc of flow.scenes) {
-    if (only.length && !only.includes(sc.id)) continue;
-    await runScene(browser, state, sc);
-  }
+  const states = {};
+  for (const n of names) states[n] = await login(browser, n ? cfg.logins[n] : cfg.login);
+  const lanes = new Map();
+  for (const sc of wanted) lanes.set(laneOf(sc), [...(lanes.get(laneOf(sc)) || []), sc]);
+  const queue = [...lanes.values()];
+  const broken = [];
+  const worker = async () => {
+    for (let lane = queue.shift(); lane; lane = queue.shift()) {
+      for (const [i, sc] of lane.entries()) {
+        const name = loginName(sc);
+        try { await runScene(browser, name === null ? undefined : states[name], sc); } catch (e) {
+          // Later scenes of a lane usually depend on this one, so the lane stops. Other lanes carry on.
+          broken.push(sc.id);
+          console.log('scene failed', sc.id, String(e.message).split('\n')[0]);
+          const rest = lane.slice(i + 1).map((x) => x.id);
+          if (rest.length) console.log('  not recorded, same lane:', rest.join(' '));
+          break;
+        }
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(JOBS, queue.length) }, worker));
   await browser.close();
-})().catch((e) => { console.error(e); process.exit(1); });
+  console.log(`done in ${((Date.now() - started) / 1000).toFixed(0)} s | lanes ${lanes.size} | jobs ${JOBS} | failed steps ${failures.length} | failed scenes ${broken.length}`);
+  if (broken.length) process.exit(1);
+  if (STRICT && failures.length) process.exit(2);
+})().catch((e) => { console.error(e.message || e); process.exit(1); });

@@ -15,6 +15,7 @@
 | `speed` | 1.14 | Piper `length_scale`. Higher is slower. 1.10 to 1.20 sounds calm |
 | `noise`, `noise_w` | 0.45, 0.55 | Piper variation. Lower is steadier |
 | `volume` | 0.9 | Piper volume before the final loudness pass |
+| `logins` | none | More users: `{"name": {url, fill, submit, wait}}`. A scene picks one with `"as": "name"` |
 | `scrub` | none | List of JavaScript snippets run in the page every 150 ms on every scene. Use them to hide or rewrite anything private. See `privacy.md` |
 | `timeout` | 9000 | Milliseconds a step waits for its element |
 | `nav_timeout` | 45000 | Milliseconds a page load may take. Slow dev servers need this |
@@ -34,6 +35,9 @@
 | `pre` | Steps run after the page loads but before the narration starts. Use for hiding things that are visible at the very start |
 | `ready` | Milliseconds to wait after the page opens before the narration starts. Default 3500. Give slow pages 5000 |
 | `guest` | `true` records without the login. For public pages |
+| `as` | Name of an entry in `config.logins`: record this scene as that user (a manager, an agent, a user without rights) |
+| `lane` | Scenes with the same lane name are recorded in order, one after another. Default `main` |
+| `parallel` | `true` when the scene depends on no other scene and changes nothing another scene shows. With `--jobs N` it can record beside others |
 
 ## steps
 

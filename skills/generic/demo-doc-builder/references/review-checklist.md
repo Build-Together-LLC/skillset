@@ -23,6 +23,7 @@ deny list (put in it every real name and number you saw while shooting, one per 
 It cannot read pictures, so the contact sheets above are not optional.
 
 ## Rendering
+- `render_check.sh` works on macOS too. It uses its own LibreOffice profile, so an open LibreOffice window does not block it.
 - `render_check.sh` can take three minutes or more for a 50 page file, and a second conversion hangs if a LibreOffice process is stuck. Run it in the
   background with output to a log and wait on the log with an `until` loop that also ends when the process ends. If a conversion hangs, stop the stuck
   `soffice.bin` by name (`pkill -x soffice.bin`), never by `-f` pattern, then run it again.

@@ -13,7 +13,9 @@ description: >
   to turn a small description into a ready-to-share guide with pictures. Also builds a presentation-style
   "flow demo" .docx (one landscape slide per page, big numbered screenshots, speaker lines) when the user
   wants only the demonstration for a talk: trigger on "demo file", "for the presentation", "only the flow",
-  "present it like slides". For plain formal documents without screenshots (SOP, RCA, spec, minutes) use
+  "present it like slides". Also builds a
+  "test guide and results" .docx from a ticket or pull request (test cases, pass or fail, findings with causes, screenshots, retest
+  sheet): trigger on "test guide", "test document", "how to test this ticket or PR", "UAT test sheet", "QA report". For plain formal documents without screenshots (SOP, RCA, spec, minutes) use
   document-builder instead.
 ---
 
@@ -27,23 +29,25 @@ Everything lives next to this file:
 
 | Path | What it is |
 |---|---|
-| `scripts/setup.sh` | one-time environment (Python venv with python-docx + Pillow, playwright-core, browser check) |
+| `scripts/setup.sh` | one-time environment (Python venv with python-docx, Pillow, PyMuPDF, playwright-core, browser and LibreOffice check) |
 | `scripts/demodoc.py` | the document library (themes, hyperlinks, callouts, code blocks, tables, figures) |
 | `scripts/build_from_spec.py` | JSON spec -> .docx |
-| `scripts/screenshots.js` | JSON plan -> PNG screenshots (headless Chrome, multi-user contexts, `scale` for sharp 2x images, `dismiss` to close stray popups, `targets` records field boxes, `element`/`clip` for partial shots) |
+| `scripts/screenshots.js` | JSON plan -> PNG screenshots (headless Chrome, multi-user contexts, `scale` for sharp 2x images, `dismiss` to close stray popups, `targets` records field boxes, `element`/`clip` for partial shots, `--only` to retake some shots, `--jobs` for parallel lanes, `${ENV}` for passwords) |
+| `scripts/test_report.py` | **test report mode**: one JSON of findings and cases -> "test guide and results" .docx with computed verdict, findings table and retest sheet |
 | `scripts/annotate.py` | numbered badges, boxes, arrows, **pixelate/blur secrets** (`scale` matches 2x screenshots), `{"box": [shot, n]}` draws on a recorded target |
 | `scripts/crop.py` | crop screenshots by CSS pixels (sidebar off, tall pages cut) |
 | `scripts/contact_sheet.py` | many images on one labelled sheet, to review a batch in one look |
-| `scripts/privacy_scan.py` | scan the finished .docx for foreign e-mails, tokens, keys and a deny list of real names |
+| `scripts/privacy_scan.py` | scan the finished .docx for foreign e-mails, tokens, keys and a deny list of real names; `--check-links` requests every link |
 | `scripts/chat_mock.py` | phone / chat screens from a transcript JSON built from the product's real strings |
 | `scripts/demoslides.py` | **presentation mode**: landscape one-slide-per-page .docx (`slide`, `split`, `pair`, `alone`, `quad`, `say`) |
 | `scripts/diagram.js` | JSON -> flow diagrams and file-tree pictures |
-| `scripts/render_check.sh` | docx -> PDF -> contact sheets so you can look at every page |
+| `scripts/render_check.sh` | docx -> PDF -> contact sheets so you can look at every page (Linux and macOS; `SOFFICE=/path` for a copy that is not installed) |
 | `templates/brief.md`, `templates/themes.json` | what the user fills in, the colour themes |
 | `templates/frappe_seed_teardown.py` | manifest-based seed and teardown of fictional records, restores the settings it changed |
 | `templates/frappe_run.py` | run a seed or teardown script inside a site without `bench console` (the console mangles multi-line scripts) |
+| `templates/frappe_preflight.py` | **run before creating test data**: read-only report of what could send real messages, behave differently from the target, or block a role |
 | `templates/docshots_harness.example.js`, `templates/make_final.example.py` | an example screenshot harness for a flow that changes data (boxes in image pixels, exact text spans, stacked pictures) |
-| `references/*.md` | hosting recipes, Frappe demo-data lessons, security rules, writing style, **presentation-demo**, **updating-a-document**, **review-checklist**, **chat-mockups** |
+| `references/*.md` | hosting recipes, Frappe demo-data lessons, security rules, writing style, **presentation-demo**, **test-report**, **updating-a-document**, **review-checklist**, **chat-mockups** |
 | `examples/` | a complete working sample: `bash examples/run-example.sh purple`; `slides_example.py` shows presentation mode |
 
 Read `references/security-and-privacy.md` and `references/writing-style.md` before you start. Read
@@ -55,18 +59,19 @@ In the commands below `$SKILL` is this skill's folder (the one that holds this f
 
 ---
 
-## Three kinds of output (pick in Step 0)
+## Four kinds of output (pick in Step 0)
 
 | The user says | Build | Read |
 |---|---|---|
 | "setup guide", "how-to", "document the setup", "user manual" | the full guide (Steps 1 to 6 below) | `references/*.md` |
 | "demo file", "for the presentation", "only the flow", "only the demonstration", "like slides" | the **presentation demo**: configuration + flow only, landscape, one slide per page | `references/presentation-demo.md` |
+| "test guide", "test document", "how to test this ticket / PR", "UAT sheet", "QA report" | the **test report**: cases, results, findings, retest sheet, built from one JSON file | `references/test-report.md` |
 | "update", "new one as per the updated things", "delete the old and create new", or an old document and its build folder exist | an **update**: reuse the old generator, seed and pictures; retake only what changed | `references/updating-a-document.md` |
 
 For the presentation demo keep Steps 1 to 3 and 5 to 6, replace Step 4 with `scripts/demoslides.py`, take screenshots at
 `"scale": 2`, show configuration in detail, and leave out install, hosting, key rotation, troubleshooting and
 command cheat-sheets. If the user wants both, build the guide first and the slides second from the same screenshots. If an older version exists, update it
-(third row) instead of starting again: it keeps the structure the reader already knows and is much faster.
+(last row) instead of starting again: it keeps the structure the reader already knows and is much faster.
 
 ## Step 0. Intake (do not stall)
 
@@ -90,6 +95,10 @@ It prints the python, playwright, browser and LibreOffice paths. Use that venv's
   recommended settings. Note the version you tested.
 - Read the repo/branch the guide documents (settings fields, endpoints, roles) so field names and
   behaviour in the guide are exact.
+- **A feature guide covers the whole feature, not the last change.** When the request names a ticket or pull request,
+  list every pull request that touched the feature (any author, original build, fixes, release merges to test and
+  production) in merge order, and read the current code. Show the flow as it works today and put the history in a
+  change table with one link per pull request. Direct commits without a pull request get their own rows.
 - Verify **every URL you will use**: `curl -s -o /dev/null -L -w '%{http_code} %{url_effective}\n' <url>`.
   Fix or drop anything that is not 200. Sites that block curl (403) may be listed, say "not machine-verified".
 - Run the real commands you will document (or their safe equivalents) and keep the real outputs for the
@@ -160,13 +169,22 @@ Helpers: `h1 h2 h3 p bullets steps code callout(NOTE|TIP|WARNING|EXAMPLE|SECURIT
 contents pagebreak spacer link figrow fit`. Figures and tables are numbered automatically; refer to them with
 `{fig:label}` / `{tbl:label}` so numbers never drift when you insert content.
 
+## Work fast without cutting checks
+
+- Write a plan file, not a one-off script: after a fix, `screenshots.js plan.json --only 04_error` retakes one picture.
+- Independent shots (different pages, nothing changed in the app) get `"parallel": true` or a `"lane"`, then `--jobs 4`. Shots that
+  create or change data stay in lane `main`, in order.
+- Review pictures on one `contact_sheet.py` sheet and pages on the `render_check.sh` sheets, not one file at a time.
+- For a test report, write the JSON while you test; do not hand-count results or number figures.
+
 ## Step 5. Check it like a reader
 
 ```bash
 bash $SKILL/scripts/render_check.sh out.docx      # prints contact-sheet paths
 ```
-Read **every sheet**. Fix: cropped images, code blocks split across pages, orphan headings, overflowing tables,
-wrong numbering, a missing hyperlink. Re-run until clean. Then run `privacy_scan.py doc.docx --deny names.txt`
+Read **every sheet**. (No LibreOffice and you may not install software? Point `SOFFICE` at a portable copy, for example the
+app inside a mounted disk image.) Fix: cropped images, code blocks split across pages, orphan headings, overflowing tables,
+wrong numbering, a missing hyperlink. Re-run until clean. Then run `privacy_scan.py doc.docx --deny names.txt --check-links`
 (real names and numbers you saw while shooting) and go through `references/review-checklist.md`. Pictures need your eyes: contact sheets.
 
 ## Step 6. Hand over
@@ -183,7 +201,9 @@ so the guide can be regenerated after a change.
 - Every URL clickable, every URL checked.
 - Times New Roman 12 pt body. Theme colours only. Real heading styles.
 - Do not commit or publish the document unless asked.
-- Never stop a server or process with `pkill -f` / `pgrep -f | xargs kill` (it kills your own shell). Use the pid from `lsof -ti :<port>`.
+- Stop only processes you started, by the pid you noted when starting them. Look at the port first (`lsof -nP -iTCP:<port> -sTCP:LISTEN`):
+  something already listening belongs to someone else (another bench or another session), so do not shut it down. Never use `pkill -f` / `pgrep -f | xargs kill`.
+- If you departed from this procedure (skipped a check, used your own script), say so in the hand-over.
 - Leave nothing behind: demo data torn down, changed settings restored, servers and temporary API keys you started or created removed.
 - Look at every screenshot before using it: stray popups (Frappe Session Defaults), clipped dropdowns and secrets are common.
 - If the user later asks to delete related files, keep only the one document they name.

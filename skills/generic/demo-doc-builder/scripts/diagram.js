@@ -17,6 +17,7 @@ const fs = require('fs');
 const path = require('path');
 const home = process.env.DEMO_DOC_HOME || path.join(process.env.HOME, '.cache', 'demo-doc-builder');
 const { chromium } = require(path.join(home, 'node_modules', 'playwright-core'));
+const { browserPath } = require('./browser');
 
 const ACCENT = { navy: '#2E75B6', green: '#0F764A', blue: '#1D4ED8', purple: '#6D28D9', orange: '#C2410C', teal: '#0F766E', slate: '#334155' };
 const BOX = {
@@ -74,8 +75,7 @@ function treeHtml(d) {
     `<div class="wrap${d.type === 'tree' ? ' fit' : ''}" id="${d.name}"${d.width ? ` style="width:${d.width}px"` : ''}><h2>${esc(d.title || '')}</h2>${d.type === 'tree' ? treeHtml(d) : `<div class="row">${itemsHtml(d.items, accent)}</div>`}${d.note ? `<div class="note">${esc(d.note)}</div>` : ''}</div>`).join('');
   const tmp = path.join(outDir, '_diagrams.html');
   fs.writeFileSync(tmp, html);
-  const find = [process.env.CHROME, '/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser'].find((p) => p && fs.existsSync(p));
-  const browser = await chromium.launch({ executablePath: find, args: ['--no-sandbox'] });
+  const browser = await chromium.launch({ executablePath: browserPath(), args: ['--no-sandbox'] });
   const page = await (await browser.newContext({ viewport: { width: Math.max(width + 60, 1900, ...plan.diagrams.map((x) => (x.width || 0) + 60)), height: 800 }, deviceScaleFactor: 1.5 })).newPage();
   await page.goto('file://' + tmp);
   for (const d of plan.diagrams) {
