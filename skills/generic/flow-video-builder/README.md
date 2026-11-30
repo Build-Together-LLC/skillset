@@ -156,11 +156,20 @@ checked this way: with the mask, 0 hits in 11 frames; without it, the name was f
 | `page.goto: Timeout` | Slow server | Raise `nav_timeout`; check the app's background services |
 | Pages show 500 or load very slowly | A service the app needs is down (cache or queue) | Start it, then record again |
 | A button press changes nothing | The app does the work in a background worker | Run the worker for that queue |
+| A dialog or popup from new code never opens | The app's front-end build is older than its code | Rebuild the assets (Frappe: `bench build --app <app>`), then record again |
+| A scene that creates data fails on the second take | The record already exists or was submitted | Script the run with a reset step (`templates/chain.example.sh`) |
 | Red box in the wrong place | The page scrolled after the box was drawn | `{"do": "clear"}` before the click |
 | Voice and picture a little apart in an old scene | The narration was regenerated after it was recorded | Record that scene again |
 | `No audio timing for sNN` | `tts.py` was not run for that scene | Run `tts.py` |
 | Many `Missing phoneme` lines from Piper | Unusual characters in the narration | Harmless; reword if a word sounds odd |
 | Audio is 96 kHz | Old assemble without the resample | Use this version |
+
+## Video and guide as one set
+
+For each business flow, build both: the video with this skill and the guide with `demo-doc-builder`, from the same demo records.
+Write the video's scenes first; the guide then follows them section by section and reuses `out/transcript.md` for its text.
+Ship them together per flow: `Video.mp4`, `Video Subtitles.srt`, `Video Transcript.md`, `Guide.docx`.
+In real use, full walkthroughs of ERP flows came out at 13 to 25 minutes and 15 to 19 scenes each.
 
 ## Related
 
