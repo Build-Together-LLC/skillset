@@ -82,6 +82,19 @@ line is what decides when a skill fires — edit it, not the body, if a skill tr
 | `ux-copy` | Write or review UX copy — microcopy, error messages, empty states, CTAs |
 | `workflow-patterns` | Frappe Workflow design — multi-state document lifecycles, role-based transitions, state-scoped field permissions, workflow handlers, and the... |
 
+## Demo guides and flow videos
+
+Two skills work as a pair to document a product flow from a demo copy of the app:
+
+| Skill | Builds | Start here |
+|---|---|---|
+| `demo-doc-builder` | Word guide with numbered screenshots, a slide deck, or a test report | [README](skills/generic/demo-doc-builder/README.md) |
+| `flow-video-builder` | Narrated screen recording with subtitles and a transcript, scanned for real names | [README](skills/generic/flow-video-builder/README.md) |
+
+Each has a sample that runs on a bundled HTML page, so you can test the install without any app:
+`bash skills/generic/demo-doc-builder/examples/run-example.sh` and `bash skills/generic/flow-video-builder/examples/run-example.sh`.
+For short GIFs and help-page clips, use `responsive-ui-walkthrough-media` instead.
+
 ## Conventions
 
 - **Frontmatter is the contract.** `name` and `description` only; the description says *what* and
